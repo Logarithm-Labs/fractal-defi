@@ -5,7 +5,7 @@ from pathlib import Path
 
 warnings.filterwarnings('ignore')
 
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 import numpy as np
 from sklearn.model_selection import ParameterGrid
@@ -26,8 +26,8 @@ def build_grid():
 if __name__ == '__main__':
     ticker: str = 'ETHUSDT'
     pool_address: str = '0x8ad599c3a0ff1de082011efddc58f1908eb6e6d8'
-    start_time = datetime(2024, 7, 1, tzinfo=UTC)
-    end_time = datetime(2024, 9, 30, tzinfo=UTC)
+    start_time = datetime(2024, 7, 1, tzinfo=timezone.utc)
+    end_time = datetime(2024, 9, 30, tzinfo=timezone.utc)
     fidelity = 'minute'
     experiment_name = f'rtau_{fidelity}_{ticker}_{pool_address}_{start_time.strftime("%Y-%m-%d")}_{end_time.strftime("%Y-%m-%d")}'
     # Pool config — class-level fallback works for backward compat,

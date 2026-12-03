@@ -50,11 +50,11 @@ def test_fee_growth_deltas_from_cumulative_counters():
 def test_hourly_end_time_boundary_is_inclusive(THE_GRAPH_API_KEY: str):
     """A bar starting exactly at end_time must be returned (the docstring
     promises an inclusive window; WETH/USDC 0.05% trades every hour)."""
-    from datetime import UTC, datetime, timedelta
+    from datetime import datetime, timedelta, timezone
 
     import pandas as pd
 
-    end = datetime(2026, 7, 3, 12, 0, tzinfo=UTC)
+    end = datetime(2026, 7, 3, 12, 0, tzinfo=timezone.utc)
     loader = UniswapV3BasePoolHourDataLoader(
         api_key=THE_GRAPH_API_KEY, pool=POOL, loader_type=LoaderType.CSV,
         start_time=end - timedelta(hours=6), end_time=end, decimals=12,

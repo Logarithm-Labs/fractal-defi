@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import sys
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import List
 
 from fractal.core.base import (
@@ -53,7 +53,7 @@ def main() -> int:
     days = 365
     hours = days * 24
     per_step_rate = apy / hours
-    start = datetime(2024, 1, 1, tzinfo=UTC)
+    start = datetime(2024, 1, 1, tzinfo=timezone.utc)
 
     observations = [
         Observation(timestamp=start + timedelta(hours=i), states={

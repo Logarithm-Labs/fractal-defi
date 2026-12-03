@@ -94,6 +94,10 @@ git worktree add ../fractal-v<X.Y.Z> v<X.Y.Z> && cd ../fractal-v<X.Y.Z>
 make smoke
 make release-test   # optional TestPyPI dry-run
 make release
+# then smoke what PyPI actually serves, on both supported Python bounds
+for py in python3.10 python3.13; do
+  SMOKE_PYTHON=$py FROM_INDEX=https://pypi.org/simple/ SMOKE_VERSION=<X.Y.Z> bash scripts/smoke/run.sh
+done
 
 # 3. Re-align dev with main (post squash-merge sync)
 cd - && git checkout dev && make post-release

@@ -55,13 +55,17 @@ def check_versions(_base: str) -> None:
             problem("versions", f"{name} says {value}, setup.py says {setup_v}")
     if head.group(2) != cff_date:
         problem("versions", f"CHANGELOG date {head.group(2)} != CITATION.cff date-released {cff_date}")
-    unreleased = re.search(r"^## \[Unreleased\]\n(.*?)^## \[", changelog, re.M | re.S)
-    if unreleased and unreleased.group(1).strip():
-        problem("versions", "CHANGELOG [Unreleased] is not empty: fold it into the release section")
     tags = git("tag", "--list", f"v{setup_v}").strip()
-    # A docs-only follow-up to an already tagged release keeps its version.
-    if tags and git("diff", "--name-only", f"v{setup_v}", "HEAD", "--", *_PACKAGE_PATHS).strip():
+    package_changed = bool(tags) and bool(
+        git("diff", "--name-only", f"v{setup_v}", "HEAD", "--", *_PACKAGE_PATHS).strip())
+    # A docs-only follow-up to an already tagged release keeps its version,
+    # and its [Unreleased] notes wait for the next release.
+    follow_up = bool(tags) and not package_changed
+    if package_changed:
         problem("versions", f"tag v{setup_v} already exists and the package changed since: bump the version")
+    unreleased = re.search(r"^## \[Unreleased\]\n(.*?)^## \[", changelog, re.M | re.S)
+    if unreleased and unreleased.group(1).strip() and not follow_up:
+        problem("versions", "CHANGELOG [Unreleased] is not empty: fold it into the release section")
 
 
 # ---------------------------------------------------------------- deps
