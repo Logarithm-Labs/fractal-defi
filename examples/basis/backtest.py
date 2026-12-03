@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 import pandas as pd
 
@@ -78,8 +78,8 @@ def build_observations(
 if __name__ == '__main__':
     # Set up
     ticker: str = 'LINK'
-    start_time = datetime(2024, 1, 1, tzinfo=UTC)
-    end_time = datetime(2025, 5, 1, tzinfo=UTC)
+    start_time = datetime(2024, 1, 1, tzinfo=timezone.utc)
+    end_time = datetime(2025, 5, 1, tzinfo=timezone.utc)
     fidelity = '1h'
     MIN_LVG = 1
     TARGET_LVG = 3

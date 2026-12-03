@@ -1,6 +1,6 @@
 import time
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 from agents import Agent, Runner, function_tool
 from openai_agent import AgentAction, create_agent
@@ -90,7 +90,7 @@ class AgentTradingStrategy(BaseStrategy[AgentTradingStrategyParams]):
 if __name__ == '__main__':
     # Load prices from Binance
     binance_klines = BinanceKlinesLoader('BTCUSDT', interval='1d',
-                                         start_time=datetime(2024, 1, 1, tzinfo=UTC), end_time=datetime(2025, 4, 1, tzinfo=UTC),
+                                         start_time=datetime(2024, 1, 1, tzinfo=timezone.utc), end_time=datetime(2025, 4, 1, tzinfo=timezone.utc),
                                          loader_type=LoaderType.CSV).read(with_run=True)
 
     # Build observations list

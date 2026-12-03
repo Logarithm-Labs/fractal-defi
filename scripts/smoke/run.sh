@@ -20,6 +20,16 @@
 #   SKIP_BUILD=1 bash scripts/smoke/run.sh      # reuse existing dist/*.whl
 #   SKIP_TESTS=1 bash scripts/smoke/run.sh      # imports + runtime only
 #   KEEP_VENV=1  bash scripts/smoke/run.sh      # don't tear down (debug)
+#
+# After an upload, smoke the PUBLISHED package instead of a local wheel
+# (no build; fractal-defi comes from the index with --no-deps, its
+# dependencies from PyPI, so a TestPyPI look-alike cannot shadow them):
+#   FROM_INDEX=https://test.pypi.org/simple/ SMOKE_VERSION=1.4.0 bash scripts/smoke/run.sh
+#   FROM_INDEX=https://pypi.org/simple/      SMOKE_VERSION=1.4.0 bash scripts/smoke/run.sh
+#
+# ``SMOKE_PYTHON`` picks the interpreter of the throwaway venv (default:
+# the build interpreter). Run it on both supported bounds, e.g.
+# ``SMOKE_PYTHON=python3.10`` and ``SMOKE_PYTHON=python3.13``.
 
 set -euo pipefail
 
@@ -37,6 +47,7 @@ if [[ -z "${PYTHON:-}" ]]; then
     fi
 fi
 echo "Using interpreter for build: $PYTHON"
+SMOKE_PYTHON="${SMOKE_PYTHON:-$PYTHON}"
 
 cleanup() {
     if [[ -z "${KEEP_VENV:-}" ]]; then
@@ -51,8 +62,13 @@ trap cleanup EXIT
 
 cd "$REPO_ROOT"
 
+if [[ -n "${FROM_INDEX:-}" && -z "${SMOKE_VERSION:-}" ]]; then
+    echo "ERROR: FROM_INDEX needs SMOKE_VERSION (the published version to test)" >&2
+    exit 1
+fi
+
 # 1. Build.
-if [[ -z "${SKIP_BUILD:-}" ]]; then
+if [[ -z "${SKIP_BUILD:-}" && -z "${FROM_INDEX:-}" ]]; then
     echo "=== [1/6] building wheel + sdist ==="
     rm -rf dist build *.egg-info
     "$PYTHON" -m build >/dev/null
@@ -60,30 +76,50 @@ if [[ -z "${SKIP_BUILD:-}" ]]; then
     ls -lh dist/
 fi
 
-WHEEL="$(ls -1t dist/fractal_defi-*.whl | head -1)"
-if [[ ! -f "$WHEEL" ]]; then
-    echo "ERROR: no wheel found under dist/" >&2
-    exit 1
+if [[ -z "${FROM_INDEX:-}" ]]; then
+    WHEEL="$(ls -1t dist/fractal_defi-*.whl | head -1)"
+    if [[ ! -f "$WHEEL" ]]; then
+        echo "ERROR: no wheel found under dist/" >&2
+        exit 1
+    fi
+    echo
+    echo "Using wheel: $WHEEL"
+else
+    echo
+    echo "Using fractal-defi==$SMOKE_VERSION from $FROM_INDEX"
 fi
-echo
-echo "Using wheel: $WHEEL"
 
 # 2-3. Fresh venv + install wheel.
 echo
 echo "=== [2/6] creating throwaway venv at $SMOKE_VENV ==="
-"$PYTHON" -m venv "$SMOKE_VENV"
+"$SMOKE_PYTHON" -m venv "$SMOKE_VENV"
 # shellcheck disable=SC1091
 source "$SMOKE_VENV/bin/activate"
 pip install --upgrade pip --quiet
 
 echo
-echo "=== [3/6] installing wheel + test deps into smoke venv ==="
-pip install --quiet "$WHEEL"
+echo "=== [3/6] installing the package + test deps into smoke venv ==="
+if [[ -z "${FROM_INDEX:-}" ]]; then
+    pip install --quiet "$WHEEL"
+else
+    pip install --quiet --no-cache-dir --no-deps --index-url "$FROM_INDEX" "fractal-defi==$SMOKE_VERSION"
+    python -c 'from importlib.metadata import requires; print("\n".join(r for r in requires("fractal-defi") if "extra ==" not in r))' \
+        > "$SMOKE_VENV/requirements.txt"
+    pip install --quiet -r "$SMOKE_VENV/requirements.txt"
+fi
+pip check
 pip install --quiet "pytest>=8.2.2" "pytest-timeout>=2.3.0"
 echo "  installed packages:"
 # ``grep`` instead of ``| head -3`` — head closes the pipe after N lines
 # which makes ``pip`` raise ``BrokenPipeError`` under ``set -o pipefail``.
 pip show fractal-defi | grep -E '^(Name|Version|Summary):' || true
+# ``-I`` from inside the venv: neither the cwd nor PYTHONPATH can put the
+# repo's own ``fractal/`` ahead of the installed copy.
+(cd "$SMOKE_VENV" && python -I -c '
+import sys, fractal
+if "site-packages" not in fractal.__file__:
+    sys.exit(f"ERROR: fractal imported from {fractal.__file__}, not the installed package")
+print(f"  fractal imported from {fractal.__file__}")')
 
 # Steps 4-6 run inside the SMOKE venv after ``activate`` puts its
 # ``bin/`` first on PATH. Use ``python`` (no version suffix) so it
