@@ -1,6 +1,6 @@
 import os
 import warnings
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 import numpy as np
 from backtest import build_observations
@@ -31,8 +31,8 @@ def build_grid():
 
 if __name__ == '__main__':
     ticker: str = 'LINK'
-    start_time = datetime(2022, 1, 1, tzinfo=UTC)
-    end_time = datetime(2025, 1, 1, tzinfo=UTC)
+    start_time = datetime(2022, 1, 1, tzinfo=timezone.utc)
+    end_time = datetime(2025, 1, 1, tzinfo=timezone.utc)
     fidelity = '1h'
     experiment_name = f'mb_binance_{fidelity}_{ticker}_{start_time.strftime("%Y-%m-%d")}_{end_time.strftime("%Y-%m-%d")}'
     HyperliquidBasis.MAX_LEVERAGE = 25

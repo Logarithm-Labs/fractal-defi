@@ -28,7 +28,7 @@ Run from the repo root:
     python examples/quick_start/quick_start.py
 """
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from fractal.core.base import Action, ActionToTake, BaseStrategy, BaseStrategyParams, NamedEntity, Observation
 from fractal.core.entities import SimpleLendingEntity, SimpleLendingGlobalState
@@ -78,7 +78,7 @@ def build_observations(apy: float, days: int = 365) -> list[Observation]:
     """
     hours = days * 24
     per_step_rate = apy / hours
-    start = datetime(2024, 1, 1, tzinfo=UTC)
+    start = datetime(2024, 1, 1, tzinfo=timezone.utc)
     return [
         Observation(timestamp=start + timedelta(hours=i), states={
             'LENDING': SimpleLendingGlobalState(

@@ -79,13 +79,14 @@ def test_version_date_and_unreleased_drift_is_reported(tmp_path, monkeypatch):
     assert "[Unreleased] is not empty" in text
 
 
-def _tagged_repo(tmp_path, monkeypatch, changed_file):
+def _tagged_repo(tmp_path, monkeypatch, changed_file, unreleased=""):
     root = _repo(tmp_path, monkeypatch)
     _git(root, "add", "-A")
     _git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init")
     _git(root, "tag", "v1.4.0")
     (root / changed_file).parent.mkdir(exist_ok=True)
     (root / changed_file).write_text("changed\n")
+    (root / "CHANGELOG.md").write_text(CHANGELOG.format(unreleased=unreleased))
     _git(root, "add", "-A")
     _git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "after the tag")
 
@@ -104,6 +105,23 @@ def test_docs_only_follow_up_to_a_tagged_release_passes(tmp_path, monkeypatch):
     _tagged_repo(tmp_path, monkeypatch, "docs/guide.md")
     release_check.check_versions("HEAD")
     assert not release_check.PROBLEMS
+
+
+@pytest.mark.core
+def test_follow_up_may_carry_unreleased_notes_for_the_next_release(tmp_path, monkeypatch):
+    _tagged_repo(tmp_path, monkeypatch, "examples/new_example.py", unreleased="### Examples\n\n- new example\n")
+    release_check.check_versions("HEAD")
+    assert not release_check.PROBLEMS
+
+
+@pytest.mark.core
+def test_package_change_after_the_tag_still_requires_folding_unreleased(tmp_path, monkeypatch):
+    _tagged_repo(tmp_path, monkeypatch, "fractal/new_module.py", unreleased="### Added\n\n- late feature\n")
+    release_check.check_versions("HEAD")
+    assert release_check.PROBLEMS == [
+        "[versions] tag v1.4.0 already exists and the package changed since: bump the version",
+        "[versions] CHANGELOG [Unreleased] is not empty: fold it into the release section",
+    ]
 
 
 @pytest.mark.core
