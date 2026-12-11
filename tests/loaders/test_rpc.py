@@ -1,5 +1,7 @@
 """Offline tests for :mod:`fractal.loaders.rpc`: keccak / ABI helpers and the
 client's call, block and adaptive ``eth_getLogs`` paths."""
+from unittest.mock import patch
+
 import pytest
 
 from fractal.loaders import JsonRpcClient, RpcCallError
@@ -110,3 +112,35 @@ def test_iter_logs_reraises_below_the_minimum_chunk():
     rpc = JsonRpcClient("http://fake", http=node)
     with pytest.raises(LoaderHttpError):
         list(rpc.iter_logs(POOL, None, 1, 20_000, chunk_size=10_000, min_chunk=500))
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("error", [
+    LoaderHttpError("HTTP 400: invalid block range; fromBlock is after toBlock"),
+    LoaderHttpError("HTTP 401: invalid credentials"),
+    LoaderHttpError("HTTP 429: rate limit exceeded"),
+    LoaderHttpError("HTTP 503: service temporarily unavailable"),
+    LoaderHttpError("Read timed out. (read timeout=30)"),
+    RpcCallError("RPC eth_getLogs failed: {'code': -32005, 'message': 'rate limit exceeded'}"),
+    RpcCallError("RPC eth_getLogs failed: {'code': -32602, 'message': 'invalid topic'}"),
+])
+def test_iter_logs_propagates_unrelated_errors_without_splitting(error):
+    """One failed chunk must not multiply calls when shrinking cannot fix the error."""
+    rpc = JsonRpcClient("http://fake", http=_FakeNode())
+    with patch.object(rpc, "get_logs", side_effect=error) as get_logs, pytest.raises(type(error)) as caught:
+        list(rpc.iter_logs(POOL, None, 1, 10_000))
+    assert caught.value is error
+    get_logs.assert_called_once_with(POOL, None, 1, 10_000)
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("error", [
+    LoaderHttpError("HTTP 400: block range is too wide"),
+    RpcCallError("RPC eth_getLogs failed: {'code': -32005, 'message': 'query timeout exceeded'}"),
+])
+def test_iter_logs_halves_provider_specific_query_rejections(error):
+    """A provider's range cap or query execution deadline is recoverable by splitting."""
+    rpc = JsonRpcClient("http://fake", http=_FakeNode())
+    with patch.object(rpc, "get_logs", side_effect=[error, [], []]) as get_logs:
+        assert not list(rpc.iter_logs(POOL, None, 1, 10_000))
+    assert [call.args[2:] for call in get_logs.call_args_list] == [(1, 10_000), (1, 5_000), (5_001, 10_000)]

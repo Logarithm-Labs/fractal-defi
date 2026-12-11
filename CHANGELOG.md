@@ -6,6 +6,10 @@ with one-line bullets per change.
 
 ## [Unreleased]
 
+### Fixed
+
+- `JsonRpcClient.iter_logs` splits only explicit provider chunk rejections and propagates other failures immediately (#160).
+
 ### Examples
 
 - `dex_replication_backtest`: commit the 2026-09-10 two-month re-run

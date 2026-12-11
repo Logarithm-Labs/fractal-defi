@@ -67,9 +67,12 @@ _TRANSIENT_MARKERS = (
     "urlerror", "connection", "remote end closed",
 )
 _RANGE_LIMIT_MARKERS = (
-    "10000", "-32005", "too many", "range", "limit exceeded", "response size", "http 400",
+    "query returned more than", "too many logs", "too many results",
+    "range too large", "range is too large", "range too wide", "range is too wide", "range exceeds",
+    "range limit exceeded", "range is limited to", "maximum block range", "max block range",
+    "response size exceeded", "response size limit", "response too large", "smaller result",
 )
-_SPLIT_MARKERS = ("413", "timeout", "timed out", "smaller result", "exceed")
+_TIMEOUT_MARKERS = ("timeout", "timed out")
 
 
 def is_transient_error(exc: BaseException) -> bool:
@@ -81,7 +84,16 @@ def is_transient_error(exc: BaseException) -> bool:
 def is_range_limit_error(exc: BaseException) -> bool:
     """The node refused the block range or the result size (too many logs, range cap)."""
     text = str(exc).lower()
-    return any(marker in text for marker in _RANGE_LIMIT_MARKERS)
+    return (any(marker in text for marker in _RANGE_LIMIT_MARKERS)
+            or ("block range" in text and "is limited to" in text))
+
+
+def _is_log_chunk_rejection(exc: BaseException) -> bool:
+    text = str(exc).lower()
+    if text.startswith(("http 401", "http 403", "http 429")):
+        return False
+    return (is_range_limit_error(exc) or "query timeout exceeded" in text
+            or text == "http 413" or text.startswith(("http 413 ", "http 413:")))
 
 
 def is_splittable_error(exc: BaseException) -> bool:
@@ -91,7 +103,7 @@ def is_splittable_error(exc: BaseException) -> bool:
     looks transient is split rather than retried as-is.
     """
     text = str(exc).lower()
-    return is_range_limit_error(exc) or any(marker in text for marker in _SPLIT_MARKERS)
+    return _is_log_chunk_rejection(exc) or any(marker in text for marker in _TIMEOUT_MARKERS)
 
 
 # ------------------------------------------------------------------ keccak
@@ -381,11 +393,11 @@ class JsonRpcClient:
     ) -> Iterator[dict[str, Any]]:
         """Logs over a block range, one ``eth_getLogs`` per chunk.
 
-        Nodes reject oversized ranges either as a JSON-RPC error or at
-        the HTTP level; both halve the chunk and retry the same range.
-        After a success the chunk grows back toward ``chunk_size`` so one
-        bad range does not multiply the number of calls. Below
-        ``min_chunk`` the rejection propagates.
+        An explicit provider block-range, response-size or query deadline
+        rejection halves the chunk and retries the same starting block.
+        Other failures propagate immediately. After success the chunk grows
+        back toward ``chunk_size``. At or below ``min_chunk`` the rejection
+        propagates.
         """
         end_block = self.block_number() if to_block is None else to_block
         start, chunk = from_block, chunk_size
@@ -393,8 +405,8 @@ class JsonRpcClient:
             end = min(start + chunk - 1, end_block)
             try:
                 logs = self.get_logs(address, topics, start, end)
-            except (RpcCallError, LoaderHttpError):
-                if chunk <= min_chunk:
+            except (RpcCallError, LoaderHttpError) as exc:
+                if chunk <= min_chunk or not _is_log_chunk_rejection(exc):
                     raise
                 chunk //= 2
                 continue
