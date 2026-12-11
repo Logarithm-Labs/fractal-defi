@@ -6,6 +6,10 @@ with one-line bullets per change.
 
 ## [Unreleased]
 
+### Added
+
+- **`MertonJumpDiffusionLoader` and `RegimeSwitchingLoader`** (`fractal.loaders`): seeded, cacheable synthetic price scenarios for compound Poisson jumps and labelled Markov regimes (#62).
+
 ### Examples
 
 - `dex_replication_backtest`: commit the 2026-09-10 two-month re-run

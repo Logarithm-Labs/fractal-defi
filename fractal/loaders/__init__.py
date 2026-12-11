@@ -47,7 +47,13 @@ from fractal.loaders.pendle import (
     PendleOHLCVLoader,
 )
 from fractal.loaders.rpc import JsonRpcClient, RpcCallError
-from fractal.loaders.simulations import ConstantFundingsLoader, MonteCarloHourPriceLoader, MonteCarloPriceLoader
+from fractal.loaders.simulations import (
+    ConstantFundingsLoader,
+    MertonJumpDiffusionLoader,
+    MonteCarloHourPriceLoader,
+    MonteCarloPriceLoader,
+    RegimeSwitchingLoader,
+)
 from fractal.loaders.structs import (
     BorosMarketHistory,
     DEXHistory,
@@ -130,6 +136,7 @@ __all__ = [
     "Loader",
     "LoaderType",
     "LogReader",
+    "MertonJumpDiffusionLoader",
     "MonteCarloHourPriceLoader",
     "MonteCarloPriceLoader",
     "MorphoLoaderException",
@@ -147,6 +154,7 @@ __all__ = [
     "PoolHistory",
     "PriceHistory",
     "RateHistory",
+    "RegimeSwitchingLoader",
     "RpcCallError",
     "StETHLoader",
     "SwapsHistory",
