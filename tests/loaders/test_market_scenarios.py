@@ -108,7 +108,8 @@ def test_regime_cache_includes_aligned_labels_and_respects_window(monkeypatch, t
     written = RegimeSwitchingLoader(history, labels, end_time=end).read(with_run=True)
     modified = labels.copy()
     modified.iloc[-1] = "unknown"
-    np.testing.assert_array_equal(_prices(written), _prices(RegimeSwitchingLoader(history, modified, end_time=end).read()))
+    cached = RegimeSwitchingLoader(history, modified, end_time=end).read()
+    np.testing.assert_array_equal(_prices(written), _prices(cached))
     modified.iloc[4] = "quiet"
     with pytest.raises(FileNotFoundError):
         RegimeSwitchingLoader(history, modified, end_time=end).read()
