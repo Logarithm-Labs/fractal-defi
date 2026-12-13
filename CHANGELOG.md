@@ -19,6 +19,10 @@ with one-line bullets per change.
   wall time per method) and require `fractal-defi>=1.4.0`, which the
   `fee_growth` model needs.
 
+### Loaders
+
+- Hyperliquid funding history: anchor the implicit 365-day window to its end time so historical requests and cache reads agree.
+
 ## [v1.4.0] — 2026-11-05
 
 Morpho Blue supply research tooling (a supply entity, rotation and

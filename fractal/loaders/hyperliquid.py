@@ -71,13 +71,20 @@ class HyperliquidFundingRatesLoader(HyperliquidBaseLoader):
 
     _BATCH_LIMIT = 500  # API hard cap
 
-    def extract(self) -> None:
-        # Funding history requires startTime; if user did not provide one,
-        # use a conservative default (1 year ago).
-        if self._start_ms is None:
-            self._start_dt = utcnow() - timedelta(days=365)
-            self._start_ms = to_ms(self._start_dt)
+    def __init__(
+        self,
+        ticker: str,
+        loader_type: LoaderType = LoaderType.CSV,
+        start_time: datetime | None = None,
+        end_time: datetime | None = None,
+        url: str = DEFAULT_URL,
+    ) -> None:
+        """Resolve the default 365-day window before any cache access."""
+        resolved_end = to_utc(end_time) if end_time is not None else utcnow()
+        resolved_start = start_time if start_time is not None else resolved_end - timedelta(days=365)
+        super().__init__(ticker, loader_type, resolved_start, resolved_end, url)
 
+    def extract(self) -> None:
         cursor = self._start_ms
         all_rows: list[dict[str, Any]] = []
         seen: set = set()
