@@ -20,7 +20,11 @@ References:
 """
 import pytest
 
-from fractal.core.entities.protocols.hyperliquid import HyperliquidEntity, HyperliquidGlobalState
+from fractal.core.entities.protocols.hyperliquid import (
+    HyperliquidEntity,
+    HyperliquidEntityException,
+    HyperliquidGlobalState,
+)
 
 
 @pytest.mark.core
@@ -216,3 +220,45 @@ def test_hyperliquid_matches_simple_perp_funding_order():
     # Both should be liquidated.
     assert hl.size == 0
     assert sp.size == 0
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("size,expected_balance", [(0.1, 111.0), (-0.1, 89.0)])
+def test_oracle_sets_funding_notional_but_mark_sets_pnl(size, expected_balance):
+    """A mark of 3200 gives price PnL of +/-20 on a 0.1 ETH trade."""
+    entity = HyperliquidEntity(trading_fee=0.0)
+    entity.update_state(HyperliquidGlobalState(mark_price=3000))
+    entity.action_deposit(100)
+    entity.action_open_position(size)
+    entity.update_state(HyperliquidGlobalState(mark_price=3200, funding_rate=0.03, oracle_price=3000))
+    assert entity.balance == pytest.approx(expected_balance)
+
+
+@pytest.mark.core
+def test_oracle_funding_is_applied_before_mark_based_liquidation():
+    """A higher oracle credits the short enough to survive at the current mark."""
+    entity = HyperliquidEntity(trading_fee=0.0, max_leverage=50.0)
+    entity.update_state(HyperliquidGlobalState(mark_price=3000))
+    entity.action_deposit(100)
+    entity.action_open_position(-1)
+    entity.update_state(HyperliquidGlobalState(mark_price=3101, funding_rate=0.01, oracle_price=3300))
+    assert entity.size == -1
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("oracle_price", [0.0, -1.0, float("inf"), float("nan")])
+def test_invalid_oracle_leaves_previous_state_untouched(oracle_price):
+    entity = HyperliquidEntity(trading_fee=0.0)
+    previous = HyperliquidGlobalState(mark_price=3000)
+    entity.update_state(previous)
+    recorded = entity.global_state
+    with pytest.raises(HyperliquidEntityException, match="oracle_price"):
+        entity.update_state(HyperliquidGlobalState(mark_price=3200, oracle_price=oracle_price))
+    assert entity.global_state is recorded
+
+
+@pytest.mark.core
+def test_legacy_observation_keeps_mark_only_result_schema():
+    observation = HyperliquidGlobalState(mark_price=3000)
+    assert observation.oracle_price is None
+    assert "oracle_price" not in vars(observation)

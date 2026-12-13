@@ -6,6 +6,10 @@ with one-line bullets per change.
 
 ## [Unreleased]
 
+### Entities
+
+- Hyperliquid: use the supplied spot oracle price for funding while retaining the mark for valuation and liquidation.
+
 ### Examples
 
 - `dex_replication_backtest`: commit the 2026-09-10 two-month re-run

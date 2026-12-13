@@ -1,3 +1,4 @@
+import math
 import warnings
 from dataclasses import dataclass, field
 
@@ -36,10 +37,19 @@ class HyperliquidGlobalState(GlobalState):
     """
     Global state of the entity.
     It includes the state of the environment.
-    For example, price, time, etc.
+    The mark drives valuation and liquidation. The optional spot oracle price
+    sets the funding notional. Historical feeds without an oracle retain the
+    mark as a proxy.
     """
     mark_price: float = 0.0
     funding_rate: float = 0.0
+    oracle_price: float | None = None
+
+    def __post_init__(self) -> None:
+        # Keep the legacy result schema for mark-only replays. The class
+        # default still exposes None when an observation has no oracle.
+        if self.oracle_price is None:
+            del self.oracle_price
 
 
 @dataclass
@@ -383,11 +393,17 @@ class HyperliquidEntity(BasePerpEntity):
         Args:
             state: The global state to update with.
         """
+        funding_price = state.mark_price
+        if state.oracle_price is not None:
+            if not math.isfinite(state.oracle_price) or state.oracle_price <= 0:
+                raise HyperliquidEntityException("oracle_price must be finite and positive")
+            funding_price = state.oracle_price
+
         self._global_state = state
 
         # 1. Settle funding on the alive position.
         if self._internal_state.positions:
-            funding_payment = self.size * state.mark_price * state.funding_rate
+            funding_payment = self.size * funding_price * state.funding_rate
             self._internal_state.collateral -= funding_payment
 
         # 2. Check liquidation on the POST-funding balance.
