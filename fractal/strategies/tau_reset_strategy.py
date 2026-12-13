@@ -31,6 +31,7 @@ class TauResetParams(BaseStrategyParams):
     """
     TAU: float
     INITIAL_BALANCE: float
+    pool_fee_rate: float = 0.003
 
 
 class TauResetStrategy(BaseStrategy[TauResetParams]):
@@ -99,6 +100,7 @@ class TauResetStrategy(BaseStrategy[TauResetParams]):
                 UniswapV3LPConfig(
                     token0_decimals=self._token0_decimals,
                     token1_decimals=self._token1_decimals,
+                    pool_fee_rate=self._params.pool_fee_rate,
                 )
             )
         ))
