@@ -286,6 +286,7 @@ when the observations carry `fee_growth0/1`.
   requests `Market.oracleAddress`, which the Morpho GraphQL API removed (every call failed with HTTP 400);
   the oracle address comes from `oracle.address`.
 - **Binance kline pagination no longer stops at the first short page.** `BinancePriceLoader.get_klines` (and every price/klines subclass) dropped all later history when one 1,000-candle window held fewer candles, for example after an exchange outage or when the symbol listed after `start_time`; it now requests fixed windows through `end_time`.
+- **`TauResetParams` now accepts `POOL_FEE_RATE` (default `0.003`)** — so pools with non-0.3% fee tiers (e.g. ETH/USDC 0.05%) are simulated with the correct swap-fee rate instead of the library default.
 - **`MorphoMarketLoader` collateral price join** — the collateral price is left-joined onto the rate bars, so a
   price point on an hour without rates no longer adds a NaN-rate row that made `read` raise.
 - **Keyed RPC URLs no longer leak into errors or logs.** `JsonRpcClient` routes requests to an endpoint with a path or query (`https://<host>/v3/<key>`) through a shared `_http` redaction (generalised from the DefiLlama Pro loaders): failures are re-raised as scrubbed copies with no key-bearing `__cause__`/`__context__`, and urllib3 log records are scrubbed while a request runs. Key-less URLs keep the original transport; `HttpClient` itself is unchanged.

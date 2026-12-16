@@ -166,3 +166,21 @@ def test_multiple_rebalances(strategy: TauResetStrategy):
     assert uniswap_lp.internal_state.price_init == 3350
     assert uniswap_lp.internal_state.price_lower == 3061.683247283826
     assert uniswap_lp.internal_state.price_upper == 3665.4673568717626
+
+
+@pytest.mark.core
+def test_pool_fee_rate_is_passed_to_uniswap_v3_config():
+    """POOL_FEE_RATE from TauResetParams reaches UniswapV3LPConfig."""
+    params = TauResetParams(
+        TAU=10,
+        INITIAL_BALANCE=1000,
+        POOL_FEE_RATE=0.0005,
+    )
+    strategy = TauResetStrategy(
+        params=params,
+        token0_decimals=6,
+        token1_decimals=18,
+        tick_spacing=10,
+    )
+    entity = strategy.get_entity("UNISWAP_V3")
+    assert entity.pool_fee_rate == 0.0005

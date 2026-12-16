@@ -28,10 +28,13 @@ class TauResetParams(BaseStrategyParams):
         Larger TAU = wider range = lower fee yield density but rarer
         rebalances.
     INITIAL_BALANCE: float — Initial balance for liquidity allocation.
+    POOL_FEE_RATE: float — Pool's swap-fee tier (e.g. ``0.003`` for 30 bps,
+        ``0.0005`` for 5 bps). Defaults to ``0.003`` for backwards
+        compatibility.
     """
     TAU: float
     INITIAL_BALANCE: float
-    pool_fee_rate: float = 0.003
+    POOL_FEE_RATE: float = 0.003
 
 
 class TauResetStrategy(BaseStrategy[TauResetParams]):
@@ -100,7 +103,7 @@ class TauResetStrategy(BaseStrategy[TauResetParams]):
                 UniswapV3LPConfig(
                     token0_decimals=self._token0_decimals,
                     token1_decimals=self._token1_decimals,
-                    pool_fee_rate=self._params.pool_fee_rate,
+                    pool_fee_rate=self._params.POOL_FEE_RATE,
                 )
             )
         ))
